@@ -40,7 +40,7 @@ Hedef: **aşım < %5, oturma süresi (%2 bandı) < 3 s**.
 Değerler, sürtünmeli tek eklem modelinin 1 ms adımla sayısal benzetiminden alındı
 (0→30°, 0→60°, 0→90°, 90→0°, 60→30° geçişleri). Gazebo'daki gerçek ölçüm:
 ```bash
-roslaunch irrigation_gazebo valve_sim.launch
+roslaunch irrigation_gazebo field.launch      # uç düğüm OLMADAN: edge_node hedefi 10 Hz yayınlayıp ölçümü bozar
 rosrun valve_edge_node step_response.py _parcel:=parcel_1 _from_deg:=0 _to_deg:=90
 ```
 Betik yükselme süresi, aşım ve oturma süresini yazdırır, ham veriyi `~/vana_adim_yaniti.csv`

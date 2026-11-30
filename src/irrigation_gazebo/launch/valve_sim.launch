@@ -1,7 +1,8 @@
 <!-- Hafta 2 kabul testi: Gazebo'da parcel_1 vanası + uç düğüm.
      Komut örneği (ikinci terminal):
        rostopic pub -1 /parcel_1/valve/command irrigation_msgs/ValveCommand "{parcel_id: parcel_1, angle_deg: 60, duration_s: 10}"
-     PID ölçümü:
+     PID ölçümü bu launch ile DEĞİL, field.launch ile yapılır (edge_node hedefi sürekli yayınlar):
+       roslaunch irrigation_gazebo field.launch
        rosrun valve_edge_node step_response.py _parcel:=parcel_1 _to_deg:=90 -->
 <launch>
   <arg name="gui" default="true"/>

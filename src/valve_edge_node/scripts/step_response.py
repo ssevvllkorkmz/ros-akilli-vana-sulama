@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Vana PID ayarı için adım yanıtı testi. Sorumlu: Kişi C.
 
-Kullanım (Gazebo açıkken, ör. roslaunch irrigation_gazebo valve_sim.launch):
+Kullanım (Gazebo açıkken, UÇ DÜĞÜM OLMADAN: roslaunch irrigation_gazebo field.launch
+ — edge_node hedefi 10 Hz yayınladığı için valve_sim.launch ile ölçüm bozulur):
     rosrun valve_edge_node step_response.py _parcel:=parcel_1 _from_deg:=0 _to_deg:=90
 
 1. Vanayı from_deg'e getirir ve oturmasını bekler
