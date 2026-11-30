@@ -12,4 +12,5 @@
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>joint_state_controller</exec_depend>
   <exec_depend>effort_controllers</exec_depend>
+  <exec_depend>valve_edge_node</exec_depend>
 </package>
