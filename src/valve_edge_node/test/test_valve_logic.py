@@ -20,13 +20,11 @@ def test_allowed_angles_within_joint_limits():
         assert 0.0 <= deg_to_rad(a) <= math.pi / 2 + 1e-9
 
 
-@todo_hafta2
 @pytest.mark.parametrize("angle", [0.0, 30.0, 60.0, 90.0])
 def test_validate_angle_accepts_allowed(angle):
     assert validate_angle(angle) == angle
 
 
-@todo_hafta2
 @pytest.mark.parametrize("angle", [-10.0, 15.0, 45.0, 95.0, 180.0])
 def test_validate_angle_rejects_others(angle):
     # Karar (docs/vana_modeli.md §3): yuvarlama yok, reddet

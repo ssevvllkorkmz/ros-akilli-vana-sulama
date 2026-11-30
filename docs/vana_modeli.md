@@ -24,7 +24,7 @@ Tek serbestlik dereceli (1-DOF) bir robot kolu gibi modellenmiştir.
 - `transmission_interface/SimpleTransmission` + `EffortJointInterface`
 - Gazebo'da `gazebo_ros_control` eklentisi, her parsel kendi namespace'inde (`/parcel_N`)
 - Kontrolcü: `effort_controllers/JointPositionController`, PID `p=40, i=0.5, d=2`
-  (Hafta 2'de Gazebo'da adım yanıtı ile ayarlanacak: aşım < %5, oturma < 3 s hedefi)
+  (Hafta 3'te Gazebo'da adım yanıtı ile ayarlanacak: aşım < %5, oturma < 3 s hedefi)
 
 Komut zinciri:
 ```

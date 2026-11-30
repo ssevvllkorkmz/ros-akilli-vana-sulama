@@ -15,8 +15,9 @@ def deg_to_rad(angle_deg):
 
 def validate_angle(angle_deg):
     """İzinli açıysa float olarak döndürür, değilse ValueError."""
-    # TODO(Hafta 2 - C)
-    raise NotImplementedError
+    if angle_deg in ALLOWED_ANGLES:
+        return float(angle_deg)
+    raise ValueError("Izinli olmayan aci: " + str(angle_deg))
 
 
 def should_failsafe(now_s, last_heartbeat_s, timeout_s):
