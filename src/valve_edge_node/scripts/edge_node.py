@@ -6,8 +6,7 @@ import rospy
 from std_msgs.msg import Float64
 from irrigation_msgs.msg import Heartbeat, ValveCommand, ValveState
 
-from valve_edge_node.valve_logic import deg_to_rad
-
+from valve_edge_node.valve_logic import deg_to_rad, validate_angle
 
 def main():
     rospy.init_node("valve_edge_node")
@@ -19,9 +18,12 @@ def main():
         if cmd.parcel_id and cmd.parcel_id != parcel_id:
             return
         rospy.loginfo("[%s] Vana komutu: %.0f°", parcel_id, cmd.angle_deg)
-        # TODO(Hafta 2 - C): validate_angle ile doğrula
-        ctrl_pub.publish(Float64(deg_to_rad(cmd.angle_deg)))
-
+        try:
+            angle = validate_angle(cmd.angle_deg)
+        except ValueError as err:
+            rospy.logwarn("[%s] Komut reddedildi: %s", parcel_id, err)
+            return
+        ctrl_pub.publish(Float64(deg_to_rad(angle)))
     def on_heartbeat(_hb):
         pass  # TODO(Hafta 4 - D): son heartbeat zamanını sakla, timer'da should_failsafe kontrolü
 
