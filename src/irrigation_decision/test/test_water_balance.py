@@ -16,7 +16,6 @@ PARCEL = {"id": "parcel_1", "crop": "domates", "area_m2": 400, "kc": 1.15,
 
 
 # ---------------- effective_rain ----------------
-@todo_hafta2
 @pytest.mark.parametrize("precip,expected", [
     (0.0, 0.0),     # yağış yok
     (4.9, 0.0),     # eşiğin altı: toprağa yararlı değil sayılır
@@ -28,25 +27,21 @@ def test_effective_rain(precip, expected):
 
 
 # ---------------- update_deficit ----------------
-@todo_hafta2
 def test_deficit_grows_with_etc():
     # 10 + 1.2*5 = 16
     assert update_deficit(10.0, kc=1.2, et0_mm=5.0, effective_rain_mm=0.0,
                           irrigation_mm=0.0, taw_mm=100.0) == pytest.approx(16.0)
 
 
-@todo_hafta2
 def test_deficit_clipped_at_taw():
     assert update_deficit(98.0, 1.2, 5.0, 0.0, 0.0, taw_mm=100.0) == pytest.approx(100.0)
 
 
-@todo_hafta2
 def test_deficit_not_negative_after_rain():
     assert update_deficit(5.0, 1.0, 2.0, effective_rain_mm=8.0,
                           irrigation_mm=0.0, taw_mm=100.0) == pytest.approx(0.0)
 
 
-@todo_hafta2
 def test_irrigation_reduces_deficit():
     # 30 + 4 - 20 = 14
     assert update_deficit(30.0, 1.0, 4.0, 0.0, irrigation_mm=20.0,
@@ -60,7 +55,6 @@ def forecast(precip):
             "et0_mm": [2.0, 2.0, 2.0]}
 
 
-@todo_hafta2
 def test_dry_forecast_triggers_irrigation():
     # 22 + 1.15*2 = 24.3 >= RAW = 0.4*60 = 24  -> sulama gerekli
     d = compute_demand(PARCEL, forecast([0.0, 0.0, 0.0]), {"deficit_mm": 22.0})
@@ -72,7 +66,6 @@ def test_dry_forecast_triggers_irrigation():
     assert d["priority"] == pytest.approx(24.3 / 24.0)
 
 
-@todo_hafta2
 def test_rain_within_48h_postpones():
     # Yarın 30 mm -> etkili 24 mm >= 0.7 * 24.3 -> ertele
     d = compute_demand(PARCEL, forecast([0.0, 30.0, 0.0]), {"deficit_mm": 22.0})
@@ -81,7 +74,6 @@ def test_rain_within_48h_postpones():
     assert d["reason"]
 
 
-@todo_hafta2
 def test_below_raw_no_irrigation():
     d = compute_demand(PARCEL, forecast([0.0, 0.0, 0.0]), {"deficit_mm": 5.0})
     assert d["postponed"] is False

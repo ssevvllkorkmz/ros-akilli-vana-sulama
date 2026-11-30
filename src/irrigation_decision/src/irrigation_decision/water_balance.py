@@ -10,18 +10,54 @@ Formüller (docs/yol_haritasi.md):
 
 
 def effective_rain(precip_mm, factor=0.8, min_mm=5.0):
-    # TODO(Hafta 2 - A): uygulayın ve test/test_water_balance.py yazın
-    raise NotImplementedError
+    if precip_mm >= min_mm:
+        return factor * precip_mm
+    return 0.0
 
 
 def update_deficit(prev_deficit_mm, kc, et0_mm, effective_rain_mm, irrigation_mm, taw_mm):
-    # TODO(Hafta 2 - A)
-    raise NotImplementedError
+    deficit = prev_deficit_mm + kc * et0_mm - effective_rain_mm - irrigation_mm
+    if deficit < 0:
+        deficit = 0.0
+    if deficit > taw_mm:
+        deficit = taw_mm
+    return deficit
 
 
 def compute_demand(parcel, forecast, state):
     """parcel: parcels.yaml'daki tek kayıt, forecast: WeatherForecast alanları,
     state: parsel başına önceki açık. Dönüş: WaterDemand alanlarını içeren dict.
     48 saat içinde açığın >= %70'ini karşılayacak etkili yağış varsa postponed=True."""
-    # TODO(Hafta 2 - A)
-    raise NotImplementedError
+    et0 = forecast["et0_mm"][0]
+    rain_today = effective_rain(forecast["precipitation_mm"][0])
+    deficit = update_deficit(state["deficit_mm"], parcel["kc"], et0, rain_today, 0.0, parcel["taw_mm"])
+    raw = parcel["mad"] * parcel["taw_mm"]
+
+    rain_48h = 0.0
+    for p in forecast["precipitation_mm"][1:3]:
+        rain_48h = rain_48h + effective_rain(p)
+
+    needs_water = deficit >= raw
+    postponed = needs_water and rain_48h >= 0.7 * deficit
+
+    if needs_water and not postponed:
+        volume = deficit * parcel["area_m2"]
+        reason = "Su acigi esigi asti, sulama gerekli"
+    elif postponed:
+        volume = 0.0
+        reason = "48 saat icinde yeterli yagis bekleniyor, sulama ertelendi"
+    else:
+        volume = 0.0
+        reason = "Su acigi esigin altinda"
+
+    return {
+        "parcel_id": parcel["id"],
+        "etc_mm": parcel["kc"] * et0,
+        "effective_rain_mm": rain_today,
+        "deficit_mm": deficit,
+        "raw_mm": raw,
+        "volume_liters": volume,
+        "priority": deficit / raw,
+        "postponed": postponed,
+        "reason": reason,
+    }
