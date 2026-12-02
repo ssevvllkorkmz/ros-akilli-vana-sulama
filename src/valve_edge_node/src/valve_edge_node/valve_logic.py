@@ -23,3 +23,20 @@ def validate_angle(angle_deg):
 def should_failsafe(now_s, last_heartbeat_s, timeout_s):
     # TODO(Hafta 4 - D)
     raise NotImplementedError
+
+
+def flow_from_angle(max_flow_lpm, angle_deg):
+    """Vananın anlık açısına göre debi [L/dk]. Açı 0-90 arasına kırpılır.
+
+    Doğrusal model (Dilan'ın planner.flow_for_angle ile aynı): debi = max_debi * açı / 90.
+    Vana dönerken ara açılarda (ör. 45°) da çalışır.
+    """
+    angle = min(max(angle_deg, 0.0), 90.0)
+    return max_flow_lpm * angle / 90.0
+
+
+def add_delivered(total_liters, flow_lpm, dt_s):
+    """dt_s saniye boyunca flow_lpm debiyle verilen suyu toplama ekler [L]."""
+    if dt_s <= 0:
+        return total_liters
+    return total_liters + flow_lpm * dt_s / 60.0
