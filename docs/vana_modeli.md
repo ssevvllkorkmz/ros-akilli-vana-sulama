@@ -23,8 +23,8 @@ Tek serbestlik dereceli (1-DOF) bir robot kolu gibi modellenmiştir.
 ## 2. Kontrol
 - `transmission_interface/SimpleTransmission` + `EffortJointInterface`
 - Gazebo'da `gazebo_ros_control` eklentisi, her parsel kendi namespace'inde (`/parcel_N`)
-- Kontrolcü: `effort_controllers/JointPositionController`, PID `p=40, i=0.5, d=2`
-  (Hafta 3'te Gazebo'da adım yanıtı ile ayarlanacak: aşım < %5, oturma < 3 s hedefi)
+- Kontrolcü: `effort_controllers/JointPositionController`, PD `p=30, i=0, d=10` (Hafta 3, aşağıya bakın)
+  (Hafta 3'te ayarlandı, bkz. §6)
 
 Komut zinciri:
 ```
@@ -53,3 +53,33 @@ roslaunch irrigation_description view_valve.launch           # slider ile 0/30/6
 roslaunch irrigation_gazebo field.launch                     # Gazebo'da tek vana
 rostopic pub -1 /parcel_1/valve_position_controller/command std_msgs/Float64 "data: 1.047"  # 60°
 ```
+
+## 6. Hafta 3: Vana durumu, 4 vana ve PID ayarı
+
+### Debi modeli ve ValveState
+- `flow_from_angle(max_debi, açı)`: doğrusal model, açı 0–90° arasına kırpılır
+- `add_delivered(toplam, debi, dt)`: verilen su = debi × süre / 60
+- Uç düğüm `/parcel_N/valve/state` yayınlıyor (5 Hz): hedef açı, **Gazebo'dan okunan gerçek açı**,
+  anlık debi, bu sulamada verilen toplam litre. Yeni bir açma komutunda toplam sıfırlanır.
+- Gazebo yoksa (1 s `joint_states` gelmezse) vana hedef açıda kabul edilir; böylece sistem
+  Gazebo'suz da test edilebilir.
+
+### 4 vana
+`roslaunch irrigation_bringup demo.launch gazebo:=true` → `field4.launch` ile 4 vana
+parcels.yaml'daki konumlarında (2 m aralıklı kare) açılıyor.
+
+### PID ayarı
+**Sorun:** 4 vanalı ilk denemede parcel_3'ün açısı `11520°` (32 tur) okundu, vana durmadan dönüyordu.
+**Sebep:** Disk ataleti çok küçüktü (1e-4 kg·m²), türev kazancı (d=2) buna göre çok büyük;
+1 ms simülasyon adımında kontrolcü sayısal olarak kararsızdı: (d + sönüm) / I · Δt = 25 ≫ 1.
+
+| | Hafta 1 | Hafta 3 |
+|---|---|---|
+| Disk ataleti (motor + dişli dahil) | 1e-4 kg·m² | 0.05 kg·m² |
+| Eklem sönümü | 0.5 | 2.0 |
+| PID | p=40, i=0.5, d=2 | **p=30, i=0, d=10** |
+| Kararlılık ölçütü (d+b)/I·Δt | 25 (kararsız) | 0.24 (kararlı) |
+
+**Sonuç (Gazebo, 0° → 90°):** vana 89.8°'de duruyor, kalıcı hata 0.19°, debi 44.9 / 45 L/dk.
+Integral kapalı: vana ekseni düşey olduğu için yerçekimi momenti yok, kalıcı hatayı yalnızca
+küçük sürtünme oluşturuyor (≈ 0.1 / 30 rad ≈ 0.2°).
