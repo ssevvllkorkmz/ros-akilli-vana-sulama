@@ -52,6 +52,31 @@ roslaunch irrigation_weather weather.launch                 # Open-Meteo tahmini
 roslaunch irrigation_bringup demo.launch                    # tüm sistem iskeleti + RViz
 ```
 
+### Tek komutla tüm sistem
+
+```bash
+roslaunch irrigation_bringup demo.launch gazebo:=true
+```
+
+Bu komut hava durumu, karar ve çizelgeleme düğümlerini, 4 vana uç düğümünü,
+Gazebo'daki 4 vanayı ve RViz dijital ikizini birlikte başlatır.
+`gazebo:=true` yazılmazsa Gazebo açılmaz, vanalar hedef açıya hemen gelmiş sayılır.
+RViz'de her parselde PLAN (saat, açı, litre) ve GERCEK (açı, debi, verilen litre)
+satırları ile bir ilerleme çubuğu görünür.
+
+Yağışlı günlerde su ihtiyacı 0 çıkar ve plan boş kalır. Denemek için `roscore`'u
+ayrı bir terminalde başlatın ve demo'dan **önce** başlangıç eksiğini büyütün:
+
+```bash
+rosparam set /decision_node/initial_deficit_ratio 2.0
+```
+
+Bir vanayı elle açmak için (RViz'de GERCEK satırı ve çubuk ilerler):
+
+```bash
+rostopic pub -1 /parcel_3/valve/command irrigation_msgs/ValveCommand "{parcel_id: parcel_3, angle_deg: 90}"
+```
+
 Bir betiğin adı değiştiyse veya silindiyse eski derleme kalıntıları hata verebilir:
 `cd ~/catkin_ws && rm -rf build devel && catkin_make`
 
