@@ -52,3 +52,26 @@ def label(parcel, demand, valve_angle=None):
     if valve_angle is not None:
         lines.append("vana %.0f derece" % valve_angle)
     return "\n".join(lines)
+
+
+# ---------------- Hafta 3: plan ve gerçekleşen ----------------
+
+def plan_line(start_hhmm, end_hhmm, angle_deg, volume_liters):
+    """Dilan'ın planındaki slot: 'PLAN 05:00-07:25  90 derece  6543 L'"""
+    return "PLAN %s-%s  %.0f derece  %.0f L" % (start_hhmm, end_hhmm, angle_deg, volume_liters)
+
+
+def actual_line(current_angle_deg, flow_lpm, delivered_liters, planned_liters=None):
+    """Şevval'in vana durumu: 'GERCEK 89.8 derece  44.9 L/dk  1250 / 6543 L'"""
+    if planned_liters:
+        given = "%.0f / %.0f L" % (delivered_liters, planned_liters)
+    else:
+        given = "%.0f L" % delivered_liters
+    return "GERCEK %.1f derece  %.1f L/dk  %s" % (current_angle_deg, flow_lpm, given)
+
+
+def progress(delivered_liters, planned_liters):
+    """Planlanan suyun ne kadarı verildi: 0.0 - 1.0 arası (plan yoksa 0)."""
+    if not planned_liters or planned_liters <= 0:
+        return 0.0
+    return min(max(delivered_liters / planned_liters, 0.0), 1.0)
