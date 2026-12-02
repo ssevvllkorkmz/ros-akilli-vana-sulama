@@ -10,7 +10,7 @@
   <include file="$(find irrigation_bringup)/launch/edge.launch"><arg name="parcel" value="parcel_3"/></include>
   <include file="$(find irrigation_bringup)/launch/edge.launch"><arg name="parcel" value="parcel_4"/></include>
 
-  <!-- TODO(Hafta 2-3 - C): gazebo:=true iken field.launch + 4 x spawn_valve.launch -->
+  <include if="$(arg gazebo)" file="$(find irrigation_gazebo)/launch/field4.launch"/>
 
   <group if="$(arg rviz)">
     <node pkg="irrigation_viz" type="valve_viz_node.py" name="valve_viz_node"/>

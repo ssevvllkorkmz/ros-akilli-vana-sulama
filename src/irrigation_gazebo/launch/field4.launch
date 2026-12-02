@@ -1,0 +1,20 @@
+<!-- 4 parselin vanası, parcels.yaml'daki konumlarında (Hafta 3 - C) -->
+<launch>
+  <arg name="gui" default="true"/>
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name" value="$(find irrigation_gazebo)/worlds/field.world"/>
+    <arg name="gui" value="$(arg gui)"/>
+  </include>
+  <include file="$(find irrigation_gazebo)/launch/spawn_valve.launch">
+    <arg name="parcel" value="parcel_1"/> <arg name="x" value="0"/> <arg name="y" value="0"/>
+  </include>
+  <include file="$(find irrigation_gazebo)/launch/spawn_valve.launch">
+    <arg name="parcel" value="parcel_2"/> <arg name="x" value="2"/> <arg name="y" value="0"/>
+  </include>
+  <include file="$(find irrigation_gazebo)/launch/spawn_valve.launch">
+    <arg name="parcel" value="parcel_3"/> <arg name="x" value="0"/> <arg name="y" value="2"/>
+  </include>
+  <include file="$(find irrigation_gazebo)/launch/spawn_valve.launch">
+    <arg name="parcel" value="parcel_4"/> <arg name="x" value="2"/> <arg name="y" value="2"/>
+  </include>
+</launch>
