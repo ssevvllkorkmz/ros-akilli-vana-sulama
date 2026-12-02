@@ -30,7 +30,7 @@ def compute_demand(parcel, forecast, state):
     48 saat içinde açığın >= %70'ini karşılayacak etkili yağış varsa postponed=True."""
     et0 = forecast["et0_mm"][0]
     rain_today = effective_rain(forecast["precipitation_mm"][0])
-    deficit = update_deficit(state["deficit_mm"], parcel["kc"], et0, rain_today, 0.0, parcel["taw_mm"])
+    deficit = update_deficit(state["deficit_mm"], parcel["kc"], et0, rain_today, state.get("irrigation_mm", 0.0), parcel["taw_mm"])
     raw = parcel["mad"] * parcel["taw_mm"]
 
     rain_48h = 0.0
@@ -61,3 +61,21 @@ def compute_demand(parcel, forecast, state):
         "postponed": postponed,
         "reason": reason,
     }
+
+
+def liters_to_mm(liters, area_m2):
+    """Verilen suyu parsel genelinde mm'ye çevirir: 1 L / 1 m2 = 1 mm."""
+    if area_m2 <= 0:
+        return 0.0
+    return liters / area_m2
+
+
+def delivered_increase(previous_liters, current_liters):
+    """Son okumadan bu yana verilen su [L].
+
+    ValveState.delivered_liters her yeni sulamada sıfırlanır; sayaç geriye düştüyse
+    yeni bir sulama başlamıştır ve şimdiki değerin tamamı yeni sudur.
+    """
+    if current_liters >= previous_liters:
+        return current_liters - previous_liters
+    return current_liters
