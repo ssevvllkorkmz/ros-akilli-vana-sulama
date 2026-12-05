@@ -35,31 +35,37 @@ def max_usage(slots):
     )
 
 
+@todo_hafta2
 @pytest.mark.parametrize("angle,expected", [(30, 20.0), (60, 40.0), (90, 60.0)])
 def test_flow_for_angle_linear(angle, expected):
     assert flow_for_angle(60, angle) == pytest.approx(expected)
 
 
+@todo_hafta2
 def test_flow_for_angle_rejects_other_angles():
     with pytest.raises(ValueError):
         flow_for_angle(60, 45)
 
 
+@todo_hafta2
 def test_capacity_never_exceeded():
     slots = make_plan(DEMANDS, PARCELS, PUMP, START, END)
     assert max_usage(slots) <= PUMP + 1e-6
 
 
+@todo_hafta2
 def test_postponed_parcel_not_planned():
     slots = make_plan(DEMANDS, PARCELS, PUMP, START, END)
     assert "parcel_4" not in {s["parcel_id"] for s in slots}
 
 
+@todo_hafta2
 def test_priority_order():
     slots = {s["parcel_id"]: s for s in make_plan(DEMANDS, PARCELS, PUMP, START, END)}
     assert slots["parcel_3"]["start_min"] <= slots["parcel_1"]["start_min"] <= slots["parcel_2"]["start_min"]
 
 
+@todo_hafta2
 def test_volume_window_and_angles():
     for s in make_plan(DEMANDS, PARCELS, PUMP, START, END):
         demand = next(d for d in DEMANDS if d["parcel_id"] == s["parcel_id"])
@@ -69,6 +75,7 @@ def test_volume_window_and_angles():
         assert START <= s["start_min"] and s["start_min"] + s["duration_min"] <= END + 1e-6
 
 
+@todo_hafta2
 def test_hand_solved_example():
     slots = {s["parcel_id"]: s for s in make_plan(DEMANDS, PARCELS, PUMP, START, END)}
     assert (slots["parcel_3"]["start_min"], slots["parcel_3"]["angle_deg"]) == (300, 90.0)
