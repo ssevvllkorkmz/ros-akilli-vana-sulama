@@ -1,11 +1,3 @@
-"""Hidrolik çizelgeleme. Sorumlu: Kişi B — tasarım Hafta 1, uygulama Hafta 2.
-
-Tasarım: docs/scheduler_tasarim.md
-
-Kısıt: herhangi bir anda açık vanaların toplam debisi <= pump_capacity_lpm.
-Amaç:  yüksek öncelikli (deficit/RAW büyük) parseller önce, tüm hacim sulama penceresine sığsın.
-Açılar: 30° / 60° / 90° -> debi = max_flow_lpm * (angle / 90)  (C'nin debi modeli ile aynı olmalı)
-"""
 
 ALLOWED_ANGLES = (30.0, 60.0, 90.0)
 
@@ -50,13 +42,15 @@ def make_plan(demands, parcels, pump_capacity_lpm, window_start, window_end):
         for t in times:
             for angle in sorted(ALLOWED_ANGLES, reverse=True):
                 flow = flow_for_angle(max_flow[d["parcel_id"]], angle)
-                duration = d["volume_liters"] / flow
-                if t + duration > window_end + 1e-6:
+
+                duration = min(d["volume_liters"] / flow, window_end - t)
+                if duration <= 0:
                     continue
+
                 if fits(slots, t, t + duration, flow, pump_capacity_lpm):
                     slots.append({"parcel_id": d["parcel_id"], "angle_deg": angle,
                                   "start_min": t, "duration_min": duration,
-                                  "flow_lpm": flow, "planned_volume_liters": d["volume_liters"]})
+                                  "flow_lpm": flow, "planned_volume_liters": flow * duration})
                     placed = True
                     break
             if placed:
