@@ -75,3 +75,11 @@ def test_hand_solved_example():
     assert (slots["parcel_1"]["start_min"], slots["parcel_1"]["angle_deg"]) == (300, 90.0)
     assert (slots["parcel_2"]["start_min"], slots["parcel_2"]["angle_deg"]) == (360, 90.0)
     assert slots["parcel_2"]["duration_min"] == pytest.approx(60.0)
+
+
+def test_partial_when_window_too_short():
+    big = [{"parcel_id": "parcel_3", "volume_liters": 20000, "priority": 2.0, "postponed": False}]
+    slots = make_plan(big, PARCELS, PUMP, START, END)
+    assert len(slots) == 1
+    assert slots[0]["start_min"] + slots[0]["duration_min"] == pytest.approx(END)
+    assert slots[0]["planned_volume_liters"] == pytest.approx(45 * 240)

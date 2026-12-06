@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""/irrigation/demand -> sulama planı -> /irrigation/plan. Sorumlu: Kişi B.
-
-Ayrıca /irrigation/heartbeat yayınlar (uç düğümlerin fail-safe sinyali).
-Planın zamanı gelince vanalara komut gönderme: Hafta 3.
-"""
 import datetime
 
+import rospkg
 import rospy
-from irrigation_msgs.msg import Heartbeat, IrrigationPlan, IrrigationSlot, WaterDemandArray
+import yaml
+from irrigation_msgs.msg import (Heartbeat, IrrigationPlan, IrrigationSlot, ValveCommand,
+                                 WaterDemandArray)
 
+from irrigation_scheduler.dispatch import step
 from irrigation_scheduler.planner import make_plan
+
+
+def load_config():
+    path = rospkg.RosPack().get_path("irrigation_bringup") + "/config/parcels.yaml"
+    with open(path) as f:
+        return yaml.safe_load(f)
 
 
 def hhmm_to_min(text):
@@ -18,54 +23,83 @@ def hhmm_to_min(text):
     return int(h) * 60 + int(m)
 
 
-def min_to_hhmm(minutes):
-    """300 -> '05:00'"""
-    minutes = int(round(minutes))
-    return "%02d:%02d" % (minutes // 60, minutes % 60)
+def plan_day(end_min):
+    now = datetime.datetime.now()
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if now >= midnight + datetime.timedelta(minutes=end_min):
+        midnight += datetime.timedelta(days=1)
+    return midnight
 
 
 def main():
     rospy.init_node("scheduler_node")
-    parcels = rospy.get_param("/irrigation/parcels", [])
-    pump = rospy.get_param("/irrigation/pump_capacity_lpm", 120.0)
-    window = rospy.get_param("/irrigation/irrigation_window", {"start": "05:00", "end": "09:00"})
-    w_start, w_end = hhmm_to_min(window["start"]), hhmm_to_min(window["end"])
+    cfg = load_config()
+    pump = float(cfg["pump_capacity_lpm"])
+    start_min = hhmm_to_min(cfg["irrigation_window"]["start"])
+    end_min = hhmm_to_min(cfg["irrigation_window"]["end"])
+    parcels = cfg["parcels"]
+
+    start_now = rospy.get_param("~start_now", False)
+    anchor = datetime.datetime.now() - datetime.timedelta(minutes=start_min)
+
+    def day():
+        return anchor if start_now else plan_day(end_min)
 
     plan_pub = rospy.Publisher("/irrigation/plan", IrrigationPlan, queue_size=1, latch=True)
     hb_pub = rospy.Publisher("/irrigation/heartbeat", Heartbeat, queue_size=1)
+    cmd_pubs = {p["id"]: rospy.Publisher("/%s/valve/command" % p["id"], ValveCommand,
+                                         queue_size=1, latch=True)
+                for p in parcels}
     seq = [0]
+    last_log = [None]
+    timed = []
+    active = {}
+
 
     def on_demand(msg):
+        d0 = day()
+        now = datetime.datetime.now()
+        win_start = d0 + datetime.timedelta(minutes=start_min)
+        win_end = d0 + datetime.timedelta(minutes=end_min)
+        if win_start <= now < win_end and timed:
+            return  # pencere başladı, plan donduruldu
+
         demands = [{"parcel_id": d.parcel_id, "volume_liters": d.volume_liters,
                     "priority": d.priority, "postponed": d.postponed} for d in msg.demands]
-        slots = make_plan(demands, parcels, pump, w_start, w_end)
+        slots = make_plan(demands, parcels, pump, start_min, end_min)
 
-        midnight = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-        plan = IrrigationPlan()
+        plan = IrrigationPlan(pump_capacity_lpm=pump)
         plan.header.stamp = rospy.Time.now()
-        plan.pump_capacity_lpm = pump
-        rospy.loginfo("Sulama planı (pompa %.0f L/dk, pencere %s-%s):", pump, window["start"], window["end"])
+        lines = []
+        new_timed = []
         for s in slots:
-            slot = IrrigationSlot()
-            slot.parcel_id = s["parcel_id"]
-            slot.angle_deg = s["angle_deg"]
-            slot.start = rospy.Time.from_sec(midnight + s["start_min"] * 60)
-            slot.duration = rospy.Duration.from_sec(s["duration_min"] * 60)
-            slot.flow_lpm = s["flow_lpm"]
-            slot.planned_volume_liters = s["planned_volume_liters"]
-            plan.slots.append(slot)
-            rospy.loginfo("  %s-%s  %s  %.0f°  %.1f L/dk  %.0f L",
-                          min_to_hhmm(s["start_min"]), min_to_hhmm(s["start_min"] + s["duration_min"]),
-                          s["parcel_id"], s["angle_deg"], s["flow_lpm"], s["planned_volume_liters"])
-
-        planned = {s["parcel_id"] for s in slots}
-        for d in demands:
-            if d["postponed"]:
-                rospy.loginfo("  %s: ertelendi (yağmur bekleniyor)", d["parcel_id"])
-            elif d["volume_liters"] > 0 and d["parcel_id"] not in planned:
-                rospy.logwarn("  %s: %.0f L pencereye sığmadı (Hafta 3'te karar verilecek)",
-                              d["parcel_id"], d["volume_liters"])
+            t = d0 + datetime.timedelta(minutes=s["start_min"])
+            end = t + datetime.timedelta(minutes=s["duration_min"])
+            plan.slots.append(IrrigationSlot(
+                parcel_id=s["parcel_id"], angle_deg=s["angle_deg"],
+                start=rospy.Time.from_sec(t.timestamp()),
+                duration=rospy.Duration.from_sec(s["duration_min"] * 60.0),
+                flow_lpm=s["flow_lpm"], planned_volume_liters=s["planned_volume_liters"]))
+            new_timed.append({"parcel_id": s["parcel_id"], "angle_deg": s["angle_deg"],
+                              "start_s": t.timestamp(), "end_s": end.timestamp()})
+            lines.append("%s-%s %s %.0f derece %.1f L/dk %.0f L" % (
+                t.strftime("%H:%M"), end.strftime("%H:%M"), s["parcel_id"],
+                s["angle_deg"], s["flow_lpm"], s["planned_volume_liters"]))
         plan_pub.publish(plan)
+        timed[:] = new_timed
+
+        if lines != last_log[0]:
+            rospy.loginfo("Plan (%d dilim): %s", len(lines), " | ".join(lines) or "bos")
+            last_log[0] = lines
+
+
+    def dispatch(_event):
+        now_s = datetime.datetime.now().timestamp()
+        for pid, angle, dur in step(timed, now_s, active):
+            cmd = ValveCommand(parcel_id=pid, angle_deg=angle, duration_s=dur)
+            cmd.header.stamp = rospy.Time.now()
+            cmd_pubs[pid].publish(cmd)
+            rospy.loginfo("Vana komutu: %s -> %.0f derece (%.0f s)", pid, angle, dur)
 
     def heartbeat(_event):
         hb = Heartbeat(source="scheduler_node", seq=seq[0])
@@ -75,6 +109,7 @@ def main():
 
     rospy.Subscriber("/irrigation/demand", WaterDemandArray, on_demand, queue_size=1)
     rospy.Timer(rospy.Duration(0.5), heartbeat)
+    rospy.Timer(rospy.Duration(1.0), dispatch)
     rospy.spin()
 
 
