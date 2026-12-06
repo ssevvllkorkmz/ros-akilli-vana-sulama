@@ -4,8 +4,10 @@ import datetime
 import rospkg
 import rospy
 import yaml
-from irrigation_msgs.msg import Heartbeat, IrrigationPlan, IrrigationSlot, WaterDemandArray
+from irrigation_msgs.msg import (Heartbeat, IrrigationPlan, IrrigationSlot, ValveCommand,
+                                 WaterDemandArray)
 
+from irrigation_scheduler.dispatch import step
 from irrigation_scheduler.planner import make_plan
 
 
@@ -16,6 +18,7 @@ def load_config():
 
 
 def hhmm_to_min(text):
+    """'05:00' -> 300"""
     h, m = text.split(":")
     return int(h) * 60 + int(m)
 
@@ -36,37 +39,67 @@ def main():
     end_min = hhmm_to_min(cfg["irrigation_window"]["end"])
     parcels = cfg["parcels"]
 
+    start_now = rospy.get_param("~start_now", False)
+    anchor = datetime.datetime.now() - datetime.timedelta(minutes=start_min)
+
+    def day():
+        return anchor if start_now else plan_day(end_min)
+
     plan_pub = rospy.Publisher("/irrigation/plan", IrrigationPlan, queue_size=1, latch=True)
     hb_pub = rospy.Publisher("/irrigation/heartbeat", Heartbeat, queue_size=1)
+    cmd_pubs = {p["id"]: rospy.Publisher("/%s/valve/command" % p["id"], ValveCommand,
+                                         queue_size=1, latch=True)
+                for p in parcels}
     seq = [0]
     last_log = [None]
+    timed = []
+    active = {}
 
 
     def on_demand(msg):
+        d0 = day()
+        now = datetime.datetime.now()
+        win_start = d0 + datetime.timedelta(minutes=start_min)
+        win_end = d0 + datetime.timedelta(minutes=end_min)
+        if win_start <= now < win_end and timed:
+            return  # pencere başladı, plan donduruldu
+
         demands = [{"parcel_id": d.parcel_id, "volume_liters": d.volume_liters,
                     "priority": d.priority, "postponed": d.postponed} for d in msg.demands]
         slots = make_plan(demands, parcels, pump, start_min, end_min)
-        day = plan_day(end_min)
 
         plan = IrrigationPlan(pump_capacity_lpm=pump)
         plan.header.stamp = rospy.Time.now()
         lines = []
+        new_timed = []
         for s in slots:
-            t = day + datetime.timedelta(minutes=s["start_min"])
+            t = d0 + datetime.timedelta(minutes=s["start_min"])
+            end = t + datetime.timedelta(minutes=s["duration_min"])
             plan.slots.append(IrrigationSlot(
                 parcel_id=s["parcel_id"], angle_deg=s["angle_deg"],
                 start=rospy.Time.from_sec(t.timestamp()),
                 duration=rospy.Duration.from_sec(s["duration_min"] * 60.0),
                 flow_lpm=s["flow_lpm"], planned_volume_liters=s["planned_volume_liters"]))
-            end = t + datetime.timedelta(minutes=s["duration_min"])
+            new_timed.append({"parcel_id": s["parcel_id"], "angle_deg": s["angle_deg"],
+                              "start_s": t.timestamp(), "end_s": end.timestamp()})
             lines.append("%s-%s %s %.0f derece %.1f L/dk %.0f L" % (
                 t.strftime("%H:%M"), end.strftime("%H:%M"), s["parcel_id"],
                 s["angle_deg"], s["flow_lpm"], s["planned_volume_liters"]))
         plan_pub.publish(plan)
+        timed[:] = new_timed
 
         if lines != last_log[0]:
             rospy.loginfo("Plan (%d dilim): %s", len(lines), " | ".join(lines) or "bos")
             last_log[0] = lines
+
+
+    def dispatch(_event):
+        now_s = datetime.datetime.now().timestamp()
+        for pid, angle, dur in step(timed, now_s, active):
+            cmd = ValveCommand(parcel_id=pid, angle_deg=angle, duration_s=dur)
+            cmd.header.stamp = rospy.Time.now()
+            cmd_pubs[pid].publish(cmd)
+            rospy.loginfo("Vana komutu: %s -> %.0f derece (%.0f s)", pid, angle, dur)
 
     def heartbeat(_event):
         hb = Heartbeat(source="scheduler_node", seq=seq[0])
@@ -76,6 +109,7 @@ def main():
 
     rospy.Subscriber("/irrigation/demand", WaterDemandArray, on_demand, queue_size=1)
     rospy.Timer(rospy.Duration(0.5), heartbeat)
+    rospy.Timer(rospy.Duration(1.0), dispatch)
     rospy.spin()
 
 
