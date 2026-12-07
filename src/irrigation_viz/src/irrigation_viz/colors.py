@@ -14,6 +14,7 @@ COLORS = {
     "yaklasiyor": (0.95, 0.80, 0.20),
     "sulanacak": (0.85, 0.20, 0.15),
     "ertelendi": (0.20, 0.45, 0.90),
+    "failsafe": (1.00, 0.55, 0.00),
 }
 
 # RViz yazıları Türkçe karakter gösteremediği için ASCII
@@ -23,6 +24,7 @@ LABELS = {
     "yaklasiyor": "ESIGE YAKIN",
     "sulanacak": "SULANACAK",
     "ertelendi": "ERTELENDI (yagmur)",
+    "failsafe": "FAIL-SAFE: VANA KAPALI",
 }
 
 

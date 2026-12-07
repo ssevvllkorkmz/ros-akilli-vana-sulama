@@ -11,7 +11,7 @@ import rospy
 from visualization_msgs.msg import Marker, MarkerArray
 from irrigation_msgs.msg import IrrigationPlan, ValveCommand, ValveState, WaterDemandArray
 
-from irrigation_viz.colors import COLORS, actual_line, label, plan_line, progress, status
+from irrigation_viz.colors import COLORS, LABELS, actual_line, label, plan_line, progress, status
 
 
 def new_marker(ns, idx, mtype):
@@ -59,7 +59,8 @@ def main():
     def state_callback(pid):
         def cb(msg):
             states[pid] = {"angle": msg.current_angle_deg, "flow": msg.flow_lpm,
-                           "delivered": msg.delivered_liters}
+                           "delivered": msg.delivered_liters,
+                           "failsafe": msg.mode == ValveState.MODE_FAILSAFE}
         return cb
 
     rospy.Subscriber("/irrigation/demand", WaterDemandArray, on_demand, queue_size=1)
@@ -79,10 +80,13 @@ def main():
             box.pose.position.x, box.pose.position.y, box.pose.position.z = x, y, -0.01
             box.scale.x = box.scale.y = 1.8
             box.scale.z = 0.02
-            box.color.r, box.color.g, box.color.b = COLORS[status(d)]
+            fs = states.get(pid, {}).get("failsafe", False)
+            box.color.r, box.color.g, box.color.b = COLORS["failsafe" if fs else status(d)]
             box.color.a = 0.85
             arr.markers.append(box)
             text = label(p, d, None if st else angles.get(pid))
+            if fs:
+                text = LABELS["failsafe"] + "\n" + text
             if plan:
                 text += "\n" + plan_line(plan["start"], plan["end"], plan["angle"], plan["volume"])
             if st:
