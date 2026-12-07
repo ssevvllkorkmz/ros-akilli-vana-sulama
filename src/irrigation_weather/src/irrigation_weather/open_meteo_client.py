@@ -84,14 +84,30 @@ def parse_response(data: dict, source: str = "open-meteo") -> DailyForecast:
     )
 
 
+DEFAULT_MAX_CACHE_AGE_S = 48 * 3600.0
+SERIES = ("dates", "precipitation_mm", "precipitation_probability_pct", "et0_mm", "temperature_max_c")
+
+
+def drop_past_days(fc: DailyForecast, today: str) -> DailyForecast:
+    """Önbellekten gelen tahminde bugünden (ISO tarih) önceki günleri atar."""
+    keep = [i for i, d in enumerate(fc.dates) if d >= today]
+    for name in SERIES:
+        values = getattr(fc, name)
+        setattr(fc, name, [values[i] for i in keep])
+    return fc
+
+
 class OpenMeteoClient:
     def __init__(self, latitude: float, longitude: float, forecast_days: int = 7,
-                 cache_path: Optional[str] = None, timeout_s: float = 10.0):
+                 cache_path: Optional[str] = None, timeout_s: float = 10.0,
+                 max_cache_age_s: float = DEFAULT_MAX_CACHE_AGE_S):
         self.latitude = latitude
         self.longitude = longitude
         self.forecast_days = forecast_days
         self.cache_path = cache_path
         self.timeout_s = timeout_s
+        self.max_cache_age_s = max_cache_age_s
+        self.now = time.time          # testlerde sahte saat verilebilir
 
     @property
     def url(self) -> str:
@@ -108,14 +124,25 @@ class OpenMeteoClient:
         os.makedirs(os.path.dirname(os.path.abspath(self.cache_path)), exist_ok=True)
         tmp = self.cache_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f)
+            json.dump({"fetched_at": self.now(), "response": data}, f)
         os.replace(tmp, self.cache_path)
 
     def load_cache(self) -> Optional[DailyForecast]:
+        """Son başarılı yanıtı okur. Çok eskiyse ya da bugünü kapsamıyorsa None."""
         if not self.cache_path or not os.path.exists(self.cache_path):
             return None
         with open(self.cache_path, encoding="utf-8") as f:
-            return parse_response(json.load(f), source="cache")
+            stored = json.load(f)
+        if "response" in stored:
+            data, fetched_at = stored["response"], stored["fetched_at"]
+        else:                                   # eski biçim: zamanı dosyadan al
+            data, fetched_at = stored, os.path.getmtime(self.cache_path)
+        if self.now() - fetched_at > self.max_cache_age_s:
+            return None
+        fc = parse_response(data, source="cache")
+        fc.fetched_at = fetched_at
+        fc = drop_past_days(fc, time.strftime("%Y-%m-%d", time.localtime(self.now())))
+        return fc if len(fc) else None
 
     def fetch(self) -> DailyForecast:
         """Canlı veriyi çeker; başarısız olursa önbelleğe düşer.
@@ -131,4 +158,4 @@ class OpenMeteoClient:
             cached = self.load_cache()
             if cached is not None:
                 return cached
-            raise RuntimeError("Open-Meteo alınamadı ve önbellek yok: %s" % err) from err
+            raise RuntimeError("Open-Meteo alınamadı ve geçerli önbellek yok: %s" % err) from err

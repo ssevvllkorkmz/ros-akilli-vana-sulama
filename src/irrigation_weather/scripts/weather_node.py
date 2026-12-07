@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Open-Meteo tahminini periyodik olarak /weather/forecast topic'ine yayınlar (latched)."""
 import os
-
+import time
 import rospy
 import rospkg
 from irrigation_msgs.msg import WeatherForecast
@@ -32,6 +32,7 @@ def main():
         longitude=rospy.get_param("~longitude", 32.4932),
         forecast_days=rospy.get_param("~forecast_days", 7),
         cache_path=rospy.get_param("~cache_path", os.path.join(pkg_path, "cache", "last_forecast.json")),
+        max_cache_age_s=rospy.get_param("~max_cache_age_h", 48.0) * 3600.0,
     )
     period_s = rospy.get_param("~update_period_s", 3600.0)
     pub = rospy.Publisher("/weather/forecast", WeatherForecast, queue_size=1, latch=True)
@@ -40,11 +41,14 @@ def main():
         try:
             fc = client.fetch()
         except RuntimeError as err:
-            rospy.logerr("Tahmin yok: %s", err)
+            rospy.logerr("Güvenli mod: geçerli tahmin yok, yayın yapılmadı: %s", err)
             return
         pub.publish(to_msg(fc))
         rospy.loginfo("Tahmin yayınlandı (%s): %d gün, bugün yağış=%.1f mm, ET0=%.2f mm",
                       fc.source, len(fc), fc.precipitation_mm[0], fc.et0_mm[0])
+        if fc.source == "cache":
+            rospy.logwarn("Çevrimdışı: %.1f saat önceki önbellek tahmini kullanılıyor",
+                          (time.time() - fc.fetched_at) / 3600.0)
 
     update()
     rospy.Timer(rospy.Duration(period_s), update)

@@ -1,12 +1,13 @@
 import json
 import os
+import time
 
 import pytest
 
 from irrigation_weather.open_meteo_client import OpenMeteoClient, build_url, parse_response
 
 DATA = os.path.join(os.path.dirname(__file__), "data", "sample_response.json")
-
+T28 = time.mktime((2026, 11, 28, 12, 0, 0, 0, 0, -1))  # örnek verinin ilk günü, öğlen
 
 def load_sample():
     with open(DATA, encoding="utf-8") as f:
@@ -42,6 +43,7 @@ def test_parse_response_error_body():
 def test_fetch_saves_cache_and_falls_back(tmp_path):
     cache = str(tmp_path / "cache" / "last.json")
     client = OpenMeteoClient(37.87, 32.49, cache_path=cache)
+    client.now = lambda: T28
 
     client._download = load_sample            # başarılı çağrı -> önbelleğe yazılır
     assert client.fetch().source == "open-meteo"
@@ -62,3 +64,37 @@ def test_fetch_without_cache_raises(tmp_path):
     client._download = offline
     with pytest.raises(RuntimeError):
         client.fetch()
+
+def offline():
+    raise OSError("ağ yok")
+
+
+def cached_client(tmp_path, saved_at):
+    """saved_at zamanında önbelleğe yazmış, şimdi çevrimdışı bir istemci."""
+    client = OpenMeteoClient(37.87, 32.49, cache_path=str(tmp_path / "last.json"))
+    client.now = lambda: saved_at
+    client._download = load_sample
+    client.fetch()
+    client._download = offline
+    return client
+
+
+def test_cache_too_old_raises(tmp_path):
+    client = cached_client(tmp_path, T28)
+    client.now = lambda: T28 + 49 * 3600        # 49 saat sonra
+    with pytest.raises(RuntimeError):
+        client.fetch()
+
+
+def test_cache_past_days_dropped(tmp_path):
+    client = cached_client(tmp_path, T28)
+    client.now = lambda: T28 + 24 * 3600        # ertesi gün
+    fc = client.fetch()
+    assert fc.source == "cache"
+    assert fc.dates[0] == "2026-11-29" and len(fc) == 2
+
+
+def test_cache_keeps_fetch_time(tmp_path):
+    client = cached_client(tmp_path, T28)
+    client.now = lambda: T28 + 3600
+    assert client.fetch().fetched_at == pytest.approx(T28)
