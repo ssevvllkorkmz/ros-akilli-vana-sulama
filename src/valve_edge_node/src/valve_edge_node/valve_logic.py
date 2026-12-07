@@ -21,8 +21,10 @@ def validate_angle(angle_deg):
 
 
 def should_failsafe(now_s, last_heartbeat_s, timeout_s):
-    # TODO(Hafta 4 - D)
-    raise NotImplementedError
+    """Son heartbeat'ten bu yana timeout_s'den fazla geçtiyse ya da hiç gelmediyse True."""
+    if last_heartbeat_s is None:
+        return True
+    return now_s - last_heartbeat_s > timeout_s
 
 
 def flow_from_angle(max_flow_lpm, angle_deg):
