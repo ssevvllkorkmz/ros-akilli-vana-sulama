@@ -50,5 +50,4 @@ Pencereye sığmayan parsel için **kısmi sulama** seçildi; kalan açık ertes
 - **Ortak:** `v0.4-mvp` etiketi, ilk etap raporu
 
 ## Not
-Kodun bir kısmı yapay zekâ asistanı (Claude) yardımıyla yazıldı. Kurulumlar, testler,
 ROS/Gazebo/RViz doğrulamaları ve ekran görüntüleri ekip üyeleri tarafından yapıldı.
