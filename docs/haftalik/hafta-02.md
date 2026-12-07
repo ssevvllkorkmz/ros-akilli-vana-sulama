@@ -13,8 +13,6 @@
 
 Hafta 1'de "Hafta 2'de uygulanacak" olarak önceden yazılan testlerin tamamı artık geçiyor.
 
-## Veri akışı (hafta sonu)
-cat >> docs/haftalik/hafta-02.md <<'EOF'
 
 ## Görseller
 
