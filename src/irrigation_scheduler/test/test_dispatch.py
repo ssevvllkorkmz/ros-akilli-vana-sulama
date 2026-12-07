@@ -28,3 +28,23 @@ def test_closes_at_end():
 def test_closes_if_removed_from_plan():
     active = {"parcel_3": 90.0}
     assert step([], 1200.0, active) == [("parcel_3", 0.0, 0.0)]
+
+
+from irrigation_scheduler.dispatch import reconcile
+
+
+def test_reconcile_failsafe_sonrasi_yeniden_gonderir():
+    active = {"parcel_3": 90.0}
+    assert reconcile(active, "parcel_3", 0.0, True) is True
+    assert step([SLOT], 1200.0, active) == [("parcel_3", 90.0, 400.0)]
+
+
+def test_reconcile_failsafe_surerken_bekler():
+    active = {"parcel_3": 90.0}
+    assert reconcile(active, "parcel_3", 0.0, False) is False
+    assert active == {"parcel_3": 90.0}
+
+
+def test_reconcile_ayni_aciysa_dokunmaz():
+    active = {"parcel_3": 90.0}
+    assert reconcile(active, "parcel_3", 90.0, True) is False

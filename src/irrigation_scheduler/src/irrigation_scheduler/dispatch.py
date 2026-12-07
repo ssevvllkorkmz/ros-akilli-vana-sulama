@@ -25,3 +25,13 @@ def step(slots, now, active):
             commands.append((pid, s["angle_deg"], s["end_s"] - now))
             active[pid] = s["angle_deg"]
     return commands
+
+
+def reconcile(active, pid, reported_angle, normal_mode):
+    """Uç düğümün bildirdiği hedef açı merkezin bildiğinden farklıysa (ör. fail-safe sonrası 0°)
+    vanayı active'ten çıkarır; step() bir sonraki adımda komutu yeniden gönderir.
+    Fail-safe sürerken (normal_mode=False) hiçbir şey yapmaz. Dönüş: çıkarıldıysa True."""
+    if normal_mode and pid in active and abs(active[pid] - reported_angle) > 0.5:
+        del active[pid]
+        return True
+    return False
