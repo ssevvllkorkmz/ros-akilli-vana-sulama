@@ -2,9 +2,10 @@
 <launch>
   <arg name="gazebo" default="false"/>
   <arg name="rviz" default="true"/>
+  <arg name="demo" default="false"/>  <!-- true: ihtiyaç büyütülür, sulama hemen başlar -->
   <arg name="edge4_docker" default="false"/>  <!-- true: parcel_4 uç düğümü Docker'da (docker/run_edge.sh) -->
 
-  <include file="$(find irrigation_bringup)/launch/central.launch"/>
+  <include file="$(find irrigation_bringup)/launch/central.launch"><arg name="demo" value="$(arg demo)"/></include>
 
   <include file="$(find irrigation_bringup)/launch/edge.launch"><arg name="parcel" value="parcel_1"/></include>
   <include file="$(find irrigation_bringup)/launch/edge.launch"><arg name="parcel" value="parcel_2"/></include>
