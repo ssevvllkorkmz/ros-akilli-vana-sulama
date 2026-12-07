@@ -1,0 +1,11 @@
+# Tek bir parsel uç düğümü için hafif imaj (Hafta 4 - C: dağıtıklık kanıtı)
+FROM ros:noetic-ros-base
+
+WORKDIR /ws
+COPY src/irrigation_msgs src/irrigation_msgs
+COPY src/valve_edge_node src/valve_edge_node
+RUN . /opt/ros/noetic/setup.sh && catkin_make
+
+ENV PARCEL=parcel_4
+ENV ROS_MASTER_URI=http://localhost:11311
+CMD ["bash", "-c", "source /ws/devel/setup.bash && rosrun valve_edge_node edge_node.py __ns:=/$PARCEL __name:=valve_edge_node _parcel_id:=$PARCEL _heartbeat_timeout_s:=3.0"]
