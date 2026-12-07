@@ -57,5 +57,4 @@ genişletmek. Ekip kararı bekleniyor.
 - **Elif (D):** RViz'de plan ve gerçekleşen karşılaştırması; tek launch ile tüm sistem
 
 ## Not
-Kodun bir kısmı yapay zekâ asistanı (Claude) yardımıyla yazıldı. Kurulumlar, testler,
 ROS/Gazebo/RViz doğrulamaları ve ekran görüntüleri ekip üyeleri tarafından yapıldı.
