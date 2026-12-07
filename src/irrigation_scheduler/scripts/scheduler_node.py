@@ -1,21 +1,16 @@
 #!/usr/bin/env python3
 import datetime
-
-import rospkg
 import rospy
-import yaml
 from irrigation_msgs.msg import (Heartbeat, IrrigationPlan, IrrigationSlot, ValveCommand,
-                                 WaterDemandArray)
+                                 ValveState, WaterDemandArray)
 
-from irrigation_scheduler.dispatch import step
+from irrigation_scheduler.dispatch import reconcile, step
 from irrigation_scheduler.planner import make_plan
 
 
 def load_config():
-    path = rospkg.RosPack().get_path("irrigation_bringup") + "/config/parcels.yaml"
-    with open(path) as f:
-        return yaml.safe_load(f)
-
+    """parcels.yaml, central.launch tarafından /irrigation altına yüklenir."""
+    return rospy.get_param("/irrigation")
 
 def hhmm_to_min(text):
     """'05:00' -> 300"""
@@ -54,6 +49,7 @@ def main():
     last_log = [None]
     timed = []
     active = {}
+    sent_at = {}    # son komutun zamanı {parcel_id: s}
 
 
     def on_demand(msg):
@@ -99,7 +95,16 @@ def main():
             cmd = ValveCommand(parcel_id=pid, angle_deg=angle, duration_s=dur)
             cmd.header.stamp = rospy.Time.now()
             cmd_pubs[pid].publish(cmd)
+            sent_at[pid] = now_s
             rospy.loginfo("Vana komutu: %s -> %.0f derece (%.0f s)", pid, angle, dur)
+
+    def on_state(msg):
+        if datetime.datetime.now().timestamp() - sent_at.get(msg.parcel_id, 0.0) < 2.0:
+            return  # komut yeni gönderildi, uç düğüm henüz güncellemedi
+        normal = msg.mode == ValveState.MODE_NORMAL
+        if reconcile(active, msg.parcel_id, msg.target_angle_deg, normal):
+            rospy.logwarn("%s vanası %.0f° bildiriyor, komut yeniden gönderilecek",
+                          msg.parcel_id, msg.target_angle_deg)
 
     def heartbeat(_event):
         hb = Heartbeat(source="scheduler_node", seq=seq[0])
@@ -108,6 +113,8 @@ def main():
         seq[0] += 1
 
     rospy.Subscriber("/irrigation/demand", WaterDemandArray, on_demand, queue_size=1)
+    for p in parcels:
+        rospy.Subscriber("/%s/valve/state" % p["id"], ValveState, on_state, queue_size=1)
     rospy.Timer(rospy.Duration(0.5), heartbeat)
     rospy.Timer(rospy.Duration(1.0), dispatch)
     rospy.spin()
