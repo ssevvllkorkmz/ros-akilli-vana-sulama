@@ -57,6 +57,11 @@ def main():
         now = datetime.datetime.now()
         win_start = d0 + datetime.timedelta(minutes=start_min)
         win_end = d0 + datetime.timedelta(minutes=end_min)
+        if not msg.demands and timed:
+            timed[:] = []
+            plan_pub.publish(IrrigationPlan(pump_capacity_lpm=pump))
+            rospy.logwarn("Bos ihtiyac listesi (guvenli mod): plan iptal edildi")
+            return
         if win_start <= now < win_end and timed:
             return  # pencere başladı, plan donduruldu
 

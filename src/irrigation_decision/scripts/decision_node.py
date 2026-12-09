@@ -18,6 +18,7 @@ def main():
     # Sensör olmadığı için başlangıç açığı = oran x RAW (1.0: demoda hemen sulama kararı görülür)
     initial_ratio = rospy.get_param("~initial_deficit_ratio", 1.0)
     pub = rospy.Publisher("/irrigation/demand", WaterDemandArray, queue_size=1, latch=True)
+    max_age_s = rospy.get_param("~max_forecast_age_h", 48.0) * 3600.0
     if not parcels:
         rospy.logwarn("Parsel listesi boş: /irrigation/parcels yüklenmemiş (central.launch ile başlatın)")
 
@@ -26,9 +27,20 @@ def main():
     last = {}                                      # parsel -> son hesaplanan açık
     irrigated_mm = {p["id"]: 0.0 for p in parcels}  # parsel -> bugün verilen su [mm]
     last_delivered = {}                            # parsel -> son okunan delivered_liters
+    logged = {}                                    # parsel -> son loglanan (açık mm, ertelendi)
     s = {"forecast": None, "dirty": False}
 
+    def forecast_too_old():
+        return (rospy.Time.now() - s["forecast"].header.stamp).to_sec() > max_age_s
+
     def compute_and_publish():
+        if forecast_too_old():
+            rospy.logwarn_throttle(60, "Güvenli mod: tahmin %.0f saatten eski, sulama planlanmıyor",
+                                   max_age_s / 3600.0)
+            empty = WaterDemandArray()
+            empty.header.stamp = rospy.Time.now()
+            pub.publish(empty)
+            return
         msg = s["forecast"]
         today = msg.dates[0]
         forecast = {"precipitation_mm": list(msg.precipitation_mm), "et0_mm": list(msg.et0_mm)}
@@ -46,6 +58,10 @@ def main():
                                              "irrigation_mm": irrigated_mm[pid]})
             last[pid] = d["deficit_mm"]
             out.demands.append(WaterDemand(**d))
+            key = (round(d["deficit_mm"]), d["postponed"])
+            if logged.get(pid) == key:
+                continue
+            logged[pid] = key
             rospy.loginfo("[%s] açık=%.1f mm (bugün verilen %.1f mm), eşik=%.1f mm, hacim=%.0f L, ertelendi=%s (%s)",
                           pid, d["deficit_mm"], irrigated_mm[pid], d["raw_mm"], d["volume_liters"],
                           d["postponed"], d["reason"])
@@ -71,7 +87,7 @@ def main():
         return cb
 
     def on_timer(_event):
-        if s["dirty"] and s["forecast"] is not None:
+        if s["forecast"] is not None and (s["dirty"] or forecast_too_old()):
             s["dirty"] = False
             compute_and_publish()
 
