@@ -48,3 +48,16 @@ def test_reconcile_failsafe_surerken_bekler():
 def test_reconcile_ayni_aciysa_dokunmaz():
     active = {"parcel_3": 90.0}
     assert reconcile(active, "parcel_3", 90.0, True) is False
+
+
+from irrigation_scheduler.dispatch import volume_reached
+
+
+def test_planlanan_su_verilince_bitti():
+    assert volume_reached(3600.0, 3600.0) is True
+    assert volume_reached(3599.5, 3600.0) is True
+
+
+def test_planlanan_su_verilmeden_bitmez():
+    assert volume_reached(1200.0, 3600.0) is False
+    assert volume_reached(0.0, 0.0) is False

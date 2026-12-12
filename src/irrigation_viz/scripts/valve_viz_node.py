@@ -8,10 +8,12 @@ Girdi : /irrigation/parcels (parametre), /irrigation/demand, /irrigation/plan,
 import datetime
 
 import rospy
+from geometry_msgs.msg import Point
 from visualization_msgs.msg import Marker, MarkerArray
 from irrigation_msgs.msg import IrrigationPlan, ValveCommand, ValveState, WaterDemandArray
 
 from irrigation_viz.colors import COLORS, LABELS, actual_line, label, plan_line, progress, status
+from irrigation_viz.scene import scene_items
 
 
 def new_marker(ns, idx, mtype):
@@ -28,6 +30,24 @@ def new_marker(ns, idx, mtype):
 
 def hhmm(ros_time):
     return datetime.datetime.fromtimestamp(ros_time.to_sec()).strftime("%H:%M")
+
+
+SCENE_TYPES = {"cube": Marker.CUBE, "cylinder": Marker.CYLINDER, "sphere": Marker.SPHERE,
+               "triangles": Marker.TRIANGLE_LIST, "lines": Marker.LINE_STRIP, "spheres": Marker.SPHERE_LIST,
+               "text": Marker.TEXT_VIEW_FACING}
+
+
+def spec_to_marker(spec, idx):
+    """scene.py'deki bir sahne öğesini RViz Marker'ına çevirir."""
+    m = new_marker(spec["ns"], idx, SCENE_TYPES[spec["type"]])
+    m.pose.position.x, m.pose.position.y, m.pose.position.z = spec["pos"]
+    m.pose.orientation.w = 1.0
+    m.scale.x, m.scale.y, m.scale.z = spec["scale"]
+    m.color.r, m.color.g, m.color.b = spec["color"]
+    m.color.a = 1.0
+    m.points = [Point(*pt) for pt in spec["points"]]
+    m.text = spec.get("text", "")
+    return m
 
 
 def main():
@@ -111,6 +131,9 @@ def main():
                 bar.color.r, bar.color.g, bar.color.b = rgb
                 bar.color.a = 1.0
                 arr.markers.append(bar)
+        flows = {pid: s.get("flow", 0.0) for pid, s in states.items()}
+        for k, spec in enumerate(scene_items(parcels, flows, float(rospy.get_param("/irrigation/time_scale", 1.0)))):
+            arr.markers.append(spec_to_marker(spec, k))
         pub.publish(arr)
         rate.sleep()
 

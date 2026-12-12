@@ -42,7 +42,7 @@ Visualization Manager:
       Value: true
   Enabled: true
   Global Options:
-    Background Color: 48; 48; 48
+    Background Color: 170; 210; 240
     Default Light: true
     Fixed Frame: world
     Frame Rate: 30
@@ -52,7 +52,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 7
+      Distance: 17
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1

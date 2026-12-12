@@ -4,7 +4,7 @@ import rospy
 from irrigation_msgs.msg import (Heartbeat, IrrigationPlan, IrrigationSlot, ValveCommand,
                                  ValveState, WaterDemandArray)
 
-from irrigation_scheduler.dispatch import reconcile, step
+from irrigation_scheduler.dispatch import reconcile, step, volume_reached
 from irrigation_scheduler.planner import make_plan
 
 
@@ -82,7 +82,8 @@ def main():
                 duration=rospy.Duration.from_sec(s["duration_min"] * 60.0),
                 flow_lpm=s["flow_lpm"], planned_volume_liters=s["planned_volume_liters"]))
             new_timed.append({"parcel_id": s["parcel_id"], "angle_deg": s["angle_deg"],
-                              "start_s": t.timestamp(), "end_s": end.timestamp()})
+                              "start_s": t.timestamp(), "end_s": end.timestamp(),
+                              "volume": s["planned_volume_liters"]})
             lines.append("%s-%s %s %.0f derece %.1f L/dk %.0f L" % (
                 t.strftime("%H:%M"), end.strftime("%H:%M"), s["parcel_id"],
                 s["angle_deg"], s["flow_lpm"], s["planned_volume_liters"]))
@@ -106,6 +107,11 @@ def main():
     def on_state(msg):
         if datetime.datetime.now().timestamp() - sent_at.get(msg.parcel_id, 0.0) < 2.0:
             return  # komut yeni gönderildi, uç düğüm henüz güncellemedi
+        slot = next((t for t in timed if t["parcel_id"] == msg.parcel_id), None)
+        if msg.parcel_id in active and slot and volume_reached(msg.delivered_liters, slot["volume"]):
+            timed[:] = [t for t in timed if t["parcel_id"] != msg.parcel_id]
+            rospy.loginfo("%s: planlanan %.0f L verildi, vana kapatılacak", msg.parcel_id, slot["volume"])
+            return
         normal = msg.mode == ValveState.MODE_NORMAL
         if reconcile(active, msg.parcel_id, msg.target_angle_deg, normal):
             rospy.logwarn("%s vanası %.0f° bildiriyor, komut yeniden gönderilecek",

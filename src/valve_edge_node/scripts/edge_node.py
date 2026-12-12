@@ -36,6 +36,7 @@ def main():
     joint_name = "%s_valve_joint" % parcel_id
     max_flow = find_max_flow(parcel_id)
     hb_timeout = rospy.get_param("~heartbeat_timeout_s", 3.0)
+    time_scale = float(rospy.get_param("/irrigation/time_scale", 1.0))  # demo hızlandırma
 
     ctrl_pub = rospy.Publisher("valve_position_controller/command", Float64, queue_size=1)
     state_pub = rospy.Publisher("valve/state", ValveState, queue_size=1)
@@ -102,7 +103,7 @@ def main():
                 s["sim_warned"] = True
 
         flow = flow_from_angle(max_flow, s["current"])
-        s["delivered"] = add_delivered(s["delivered"], flow, dt)
+        s["delivered"] = add_delivered(s["delivered"], flow, dt * time_scale)
 
         st = ValveState()
         st.header.stamp = rospy.Time.now()
