@@ -35,3 +35,8 @@ def reconcile(active, pid, reported_angle, normal_mode):
         del active[pid]
         return True
     return False
+
+
+def volume_reached(delivered_liters, planned_liters, tol=1.0):
+    """Uç düğümün bildirdiği verilen su, planlanan miktara ulaştı mı?"""
+    return planned_liters > 0 and delivered_liters >= planned_liters - tol

@@ -3,6 +3,8 @@
   <arg name="gazebo" default="false"/>
   <arg name="rviz" default="true"/>
   <arg name="demo" default="false"/>  <!-- true: ihtiyaç büyütülür, sulama hemen başlar -->
+  <arg name="demo_speed" default="60"/>  <!-- demo:=true iken zaman hızlandırma katsayısı; 1 = gerçek hız -->
+  <param if="$(arg demo)" name="/irrigation/time_scale" value="$(arg demo_speed)"/>
   <arg name="edge4_docker" default="false"/>  <!-- true: parcel_4 uç düğümü Docker'da (docker/run_edge.sh) -->
 
   <include file="$(find irrigation_bringup)/launch/central.launch"><arg name="demo" value="$(arg demo)"/></include>
