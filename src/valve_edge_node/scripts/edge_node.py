@@ -38,7 +38,7 @@ def main():
     hb_timeout = rospy.get_param("~heartbeat_timeout_s", 3.0)
     time_scale = float(rospy.get_param("/irrigation/time_scale", 1.0))  # demo hızlandırma
 
-    ctrl_pub = rospy.Publisher("valve_position_controller/command", Float64, queue_size=1)
+    ctrl_pub = rospy.Publisher("valve_position_controller/command", Float64, queue_size=1, latch=True)
     state_pub = rospy.Publisher("valve/state", ValveState, queue_size=1)
 
     s = {"target": 0.0, "current": 0.0, "joint_time": None,
