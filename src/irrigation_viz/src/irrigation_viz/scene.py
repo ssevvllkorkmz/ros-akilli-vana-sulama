@@ -272,14 +272,9 @@ def scene_items(parcels, flows, time_scale=1.0):
         items.append(_item("scene_trunk", "cylinder", (tx, ty, 0.4), (0.18, 0.18, 0.8), TRUNK))
         items.append(_item("scene_leaves", "sphere", (tx, ty, 1.05), (0.9, 0.9, 0.9), LEAVES))
 
-    # Su deposu ve pompa kulübesi (tarlanın güneyi)
+    # Kule üstünde su deposu: pompasız, cazibeyle akar
     items += [
-        _item("scene_tank", "cylinder", (px + 1.0, py, 0.7), (1.0, 1.0, 1.4), WATER),
-        _item("scene_pump", "cube", (px, py, 0.3), (0.7, 0.7, 0.6), PUMP_WALL),
-        _item("scene_pump", "triangles", (px, py, 0.6), (1.0, 1.0, 1.0), PUMP_ROOF,
-              roof_triangles(0.8, 0.8, 0.35)),
-        label("POMPA", px, py - 0.45, 0.32),
-        label("SU DEPOSU", px + 1.0, py - 0.6, 0.75),
+        *water_tower(px, py, any(f > FLOW_EPS for f in flows.values())),
     ]
 
     # Borular: pompadan tarlanın ortasından geçen ana hat, her parsele bir kol ve kolun ucunda vana
@@ -305,3 +300,4 @@ def scene_items(parcels, flows, time_scale=1.0):
             items.append(label(txt, cx - 4.07, cy - 4.07, z - 0.12, size=size, color=BANNER))  # golge
             items.append(label(txt, cx - 4.0, cy - 4.0, z, size=size, color=TEXT))
     return items
+def water_tower(px, py, flowing): import math; H = 1.3; st = (0.55, 0.57, 0.62); c = [(px - 0.32, py - 0.32), (px + 0.32, py - 0.32), (px + 0.32, py + 0.32), (px - 0.32, py + 0.32)]; ring = c + c[:1]; fan = [p for i in range(16) for p in ((0.0, 0.0, 0.32), (0.5 * math.cos(i * math.pi / 8), 0.5 * math.sin(i * math.pi / 8), 0.0), (0.5 * math.cos((i + 1) * math.pi / 8), 0.5 * math.sin((i + 1) * math.pi / 8), 0.0))]; return [_item("scene_tower", "cylinder", (x, y, H / 2), (0.1, 0.1, H), st) for x, y in c] + [_item("scene_tower", "lines", (0.0, 0.0, 0.0), (0.03, 0.0, 0.0), st, [(x, y, z) for (x, y), z in zip(ring, zs)]) for zs in ((0.1, 0.7, 0.1, 0.7, 0.1), (0.7, 1.25, 0.7, 1.25, 0.7))] + [_item("scene_tower", "cube", (px, py, H + 0.03), (0.95, 0.95, 0.06), (0.30, 0.32, 0.36)), _item("scene_pipe_main", "lines", (0.0, 0.0, 0.0), (0.06, 0.0, 0.0), WATER if flowing else PIPE_IDLE, [(px, py + 0.35, H), (px, py + 0.35, 0.06)]), _item("scene_tank", "cylinder", (px, py, H + 0.56), (0.9, 0.9, 1.0), (0.30, 0.62, 0.90))] + [_item("scene_tank", "cylinder", (px, py, H + z), (0.93, 0.93, 0.04), (0.16, 0.38, 0.66)) for z in (0.3, 0.8)] + [_item("scene_tank", "triangles", (px, py, H + 1.06), (1.0, 1.0, 1.0), (0.20, 0.30, 0.45), fan), label("SU DEPOSU", px, py - 0.6, H + 1.95, size=0.22), label("POMPASIZ: CAZIBE ILE AKAR", px, py - 0.6, H + 1.7, size=0.15)]

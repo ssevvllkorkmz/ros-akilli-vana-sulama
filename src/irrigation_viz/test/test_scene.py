@@ -69,7 +69,7 @@ def test_her_parselde_bir_vana_kolu_durumu_gosteriyor():
 
 def test_pompa_ve_depo_etiketli():
     yazilar = {i["text"] for i in scene_items(PARCELS, {}) if i["type"] == "text"}
-    assert yazilar == {"POMPA", "SU DEPOSU"}
+    assert yazilar == {"SU DEPOSU", "POMPASIZ: CAZIBE ILE AKAR"}
 
 
 def test_hizlandirma_yazisi_sadece_demoda():
