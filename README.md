@@ -2,11 +2,12 @@
 
 BIL417 Robot Programlama dersi projesi. ROS Noetic + Gazebo tabanlı, meteorolojik kestirime dayalı
 dağıtık hassas sulama sistemi. Merkezi düğüm Open-Meteo yağış ve ET₀ tahminlerinden FAO-56 sanal su
-bütçesiyle parsel bazlı su ihtiyacını hesaplar, pompa kapasitesine uygun sulama planı çıkarır; parsellerdeki
-uç düğümler 1-DOF motorlu vanaları 30° / 60° / 90° açılara getirerek debiyi ayarlar. Durum RViz'de dijital
-ikiz olarak izlenir; merkezle iletişim koparsa vanalar otomatik kapanır (fail-safe).
+bütçesiyle parsel bazlı su ihtiyacını hesaplar, ana su hattının kapasitesine uygun sulama planı çıkarır;
+parsellerdeki uç düğümler 1-DOF motorlu vanaları 30° / 60° / 90° açılara getirerek debiyi ayarlar. Durum
+RViz'de dijital ikiz olarak izlenir; merkezle iletişim koparsa vanalar otomatik kapanır (fail-safe).
+Su, yüksekteki depodan pompasız (cazibeyle) akar.
 
-![RViz dijital ikiz](docs/haftalik/img/d_h3_plan_gercek.png)
+![RViz dijital ikiz: çiftlik sahnesi](docs/haftalik/img/rviz_sahne.png)
 
 - Yol haritası: [`docs/yol_haritasi.md`](docs/yol_haritasi.md)
 - Mimari ve topic sözleşmesi: [`docs/mimari.md`](docs/mimari.md)
@@ -24,7 +25,7 @@ ikiz olarak izlenir; merkezle iletişim koparsa vanalar otomatik kapanır (fail-
       │ (HTTP, yoksa önbellek)
       ▼
  weather_node ──/weather/forecast──► decision_node ──/irrigation/demand──► scheduler_node
-                                        ▲  (FAO-56 su bütçesi)              │ (açgözlü plan, pompa ≤ 120 L/dk)
+                                        ▲  (FAO-56 su bütçesi)              │ (açgözlü plan, hat ≤ 120 L/dk)
                                         │                                   │ /irrigation/plan
                                         │ /parcel_N/valve/state             │ /parcel_N/valve/command
                                         │                                   │ /irrigation/heartbeat
@@ -193,7 +194,7 @@ Yalnızca 0/30/60/90° kabul edilir; diğer açılar uç düğümde reddedilir.
 
 ## 6. Yapılandırma
 
-Tarla, parseller, pompa ve sulama penceresi `src/irrigation_bringup/config/parcels.yaml` dosyasındadır ve
+Tarla, parseller, su hattı kapasitesi ve sulama penceresi `src/irrigation_bringup/config/parcels.yaml` dosyasındadır ve
 `central.launch` tarafından parametre sunucusuna (`/irrigation`) yüklenir.
 
 | Düğüm | Parametre | Varsayılan | Açıklama |
